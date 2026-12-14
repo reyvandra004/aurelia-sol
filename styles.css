@@ -34,7 +34,7 @@ header {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(250, 247, 242, 0.92);
+  background: rgba(250, 247, 242, 0.94);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   padding: 0.9rem 2rem;
@@ -42,6 +42,7 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
 }
 
 .brand {
@@ -77,9 +78,9 @@ header {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  padding: 0.6rem 1.05rem;
+  padding: 0.58rem 1.05rem;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid var(--border);
@@ -88,7 +89,7 @@ header {
   transition: all 0.2s ease;
 }
 
-.btn:hover {
+.btn:hover:not(:disabled) {
   border-color: var(--ink);
   transform: translateY(-1px);
 }
@@ -99,7 +100,7 @@ header {
   border-color: var(--ink);
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background: var(--accent-dark);
   border-color: var(--accent-dark);
 }
@@ -110,7 +111,7 @@ header {
   border-color: var(--accent);
 }
 
-.btn-accent:hover {
+.btn-accent:hover:not(:disabled) {
   background: var(--accent-dark);
 }
 
@@ -118,7 +119,7 @@ header {
   background: var(--accent);
   color: #FFF;
   font-size: 0.72rem;
-  padding: 0.1rem 0.48rem;
+  padding: 0.12rem 0.55rem;
   border-radius: 999px;
   font-weight: 700;
 }
@@ -128,15 +129,13 @@ header {
   margin: 0 auto;
   padding: 1.75rem 2rem 4rem;
   display: grid;
-  grid-template-columns: 1.08fr 0.92fr;
+  grid-template-columns: 1.06fr 0.94fr;
   gap: 2rem;
   align-items: start;
 }
 
 @media (max-width: 1140px) {
-  .workspace {
-    grid-template-columns: 1fr;
-  }
+  .workspace { grid-template-columns: 1fr; }
 }
 
 .panel {
@@ -157,12 +156,12 @@ header {
 }
 
 .section-header h2 {
-  font-size: 1.85rem;
+  font-size: 1.8rem;
   line-height: 1.1;
 }
 
 .section-sub {
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   color: var(--ink-muted);
   margin-top: 0.2rem;
 }
@@ -196,7 +195,7 @@ header {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 1.1rem;
-  max-height: 980px;
+  max-height: 1020px;
   overflow-y: auto;
   padding-right: 0.35rem;
 }
@@ -332,6 +331,17 @@ header {
   margin-bottom: 0.5rem;
 }
 
+.upload-trigger {
+  background: var(--accent);
+  color: #FFF;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
 .preset-thumbs {
   display: flex;
   gap: 0.45rem;
@@ -355,7 +365,7 @@ header {
   color: var(--accent-dark);
 }
 
-select, input[type="text"], input[type="number"], input[type="password"] {
+select, input[type="text"], input[type="number"] {
   width: 100%;
   padding: 0.55rem 0.75rem;
   border-radius: var(--radius-sm);
@@ -375,17 +385,17 @@ input[type="range"] {
 .lock-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-bottom: 1rem;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
 }
 
 .lock-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  font-size: 0.75rem;
+  gap: 0.3rem;
+  font-size: 0.73rem;
   font-weight: 600;
-  padding: 0.35rem 0.75rem;
+  padding: 0.3rem 0.7rem;
   border-radius: 999px;
   background: #EDF7F0;
   color: var(--success);
@@ -396,7 +406,7 @@ input[type="range"] {
   position: relative;
   width: 100%;
   aspect-ratio: 3 / 4;
-  max-height: 540px;
+  max-height: 550px;
   background: #EDE7DD;
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -410,7 +420,14 @@ input[type="range"] {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  background: #EAE3D9;
+}
+
+#canvasOverlayPins {
+  z-index: 12;
+  background: transparent;
+  pointer-events: none;
 }
 
 .wipe-divider {
@@ -450,7 +467,7 @@ input[type="range"] {
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
-  background: rgba(28, 25, 23, 0.75);
+  background: rgba(28, 25, 23, 0.78);
   color: #FFF;
   z-index: 8;
   pointer-events: none;
@@ -466,7 +483,7 @@ input[type="range"] {
   border-radius: var(--radius-md);
   padding: 0.85rem 1rem;
   display: grid;
-  gap: 0.75rem;
+  gap: 0.72rem;
 }
 
 .slider-row {
@@ -487,14 +504,14 @@ input[type="range"] {
 
 .studio-cta-row .btn {
   flex: 1;
-  min-width: 140px;
+  min-width: 145px;
   padding: 0.75rem 1rem;
 }
 
 .overlay-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(28, 25, 23, 0.5);
+  background: rgba(28, 25, 23, 0.55);
   backdrop-filter: blur(4px);
   z-index: 90;
   display: none;

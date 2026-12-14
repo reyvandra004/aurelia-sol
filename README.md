@@ -1,10 +1,11 @@
-# AURELIA SOL — Seamless Boutique Swimwear & AI Virtual Try-On Studio
+# AURELIA SOL — Seamless Boutique Swimwear & Virtual Try-On Studio (100% Tanpa API Key)
 
-## Quick Start
-1. Extract the contents of this ZIP archive into any folder.
-2. Double-click `index.html` to launch the application directly in any modern browser (Chrome, Edge, Safari, Firefox). No build step or backend server is required.
+## Cara Menjalankan
+1. Ekstrak file ZIP ini ke dalam satu folder.
+2. Buka `index.html` langsung di browser (Chrome, Edge, Safari, atau Firefox). **Tidak memerlukan API Key, tidak memerlukan server, dan tidak memerlukan instalasi apa pun.**
 
-## Included Files
-- `index.html` — Main studio layout, 20-design catalog grid, modals, and drawers.
-- `styles.css` — Boutique editorial styling, responsive layout, split-comparison viewport, and drawer animations.
-- `app.js` — 20 seamless one-piece swimwear designs, procedural fabric texture engine, sculpted mannequin renderer (AA–B up to Macromastia K–N+), Gemini AI (`gemini-2.5-flash-image`) integration, Before/After wipe slider, Fit Overlay opacity slider, Size & Bust calculator, Lookbook history, and Shopping Bag drawer.
+## Fitur Utama
+- **100% Local Virtual Try-On Engine (Tanpa API Key)**: Otomatis mendeteksi bahu, pinggang, pinggul, serta mengekstrak warna kulit asli subjek untuk mengganti pakaian lama (kaos/lengan) menjadi kulit anatomis alami sebelum memasang swimwear bertekstur 3D.
+- **Show Body Fit Pins**: Centang opsi *Show Body Fit Pins* di bawah layar preview jika ingin menggeser titik bahu, pinggang, atau pinggul secara manual.
+- **20 Koleksi Boutique Seamless Swimwear**: Potongan *wide deep U-neck*, *low-cut neckline*, *spaghetti straps*, dan *high-waisted bottom* dengan opsi ukuran bust dari **AA–B** hingga **Macromastia (K–N+)**.
+- **Before/After Split Slider & Fit Overlay Slider (Orig ↔ Final)**, **Custom Product Uploader**, **Size & Bust Calculator**, **Lookbook History**, dan **Shopping Bag Drawer**.

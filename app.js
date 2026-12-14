@@ -2,11 +2,11 @@
 // 1. 20 UNIQUE BOUTIQUE SEAMLESS ONE-PIECE SWIMWEAR COLLECTION
 // =========================================================================
 const BUST_PROFILES = [
-  { label: "Petite / Natural (AA–B)", scale: 0.78, spread: 0.94, lift: -3, supportNote: "Featherlight seamless micro-lining" },
-  { label: "Balanced Full (C–DD)", scale: 1.0, spread: 1.0, lift: 0, supportNote: "Contoured seamless underbust knit" },
+  { label: "Petite / Natural (AA–B)", scale: 0.76, spread: 0.93, lift: -3, supportNote: "Featherlight seamless micro-lining" },
+  { label: "Balanced Full (C–DD)", scale: 1.00, spread: 1.00, lift: 0, supportNote: "Contoured seamless underbust knit" },
   { label: "Voluptuous Sculpted (E–G)", scale: 1.24, spread: 1.07, lift: 4, supportNote: "360° power-mesh bust sling + wide U-neck tension" },
   { label: "Full-Bust Heavy (H–J)", scale: 1.46, spread: 1.14, lift: 8, supportNote: "Double-ply compression cradle + reinforced spaghetti straps" },
-  { label: "Macromastia Custom Fit (K–N+)", scale: 1.70, spread: 1.21, lift: 13, supportNote: "Atelier architectural bust hammock + high-elasticity seamless recovery" }
+  { label: "Macromastia Custom Fit (K–N+)", scale: 1.72, spread: 1.21, lift: 13, supportNote: "Atelier architectural bust hammock + high-elasticity seamless recovery" }
 ];
 
 const SWIMWEAR_CATALOG = [
@@ -33,7 +33,7 @@ const SWIMWEAR_CATALOG = [
 ];
 
 // =========================================================================
-// 2. APPLICATION STATE
+// 2. APPLICATION STATE (100% LOCAL CLIENT-SIDE — ZERO API KEYS)
 // =========================================================================
 let state = {
   selectedSwimId: 1,
@@ -41,9 +41,20 @@ let state = {
   filter: "all",
   splitPercent: 50,
   overlayOpacity: 1.0,
+  inpaintStrength: 0.92,
+  showPins: false,
   activePreset: 0,
   customModelImg: null,
-  geminiApiKey: localStorage.getItem("aurelia_gemini_key") || "",
+  // Normalized anatomical anchor coordinates (0..1) auto-detected or user-adjustable
+  anchors: {
+    leftShoulder:  { x: 0.33, y: 0.25 },
+    rightShoulder: { x: 0.67, y: 0.25 },
+    leftWaist:     { x: 0.37, y: 0.54 },
+    rightWaist:    { x: 0.63, y: 0.54 },
+    leftHip:       { x: 0.30, y: 0.72 },
+    rightHip:      { x: 0.70, y: 0.72 },
+    crotch:        { x: 0.50, y: 0.83 }
+  },
   lookbook: JSON.parse(localStorage.getItem("aurelia_lookbook") || "[]"),
   bag: JSON.parse(localStorage.getItem("aurelia_bag") || "[]"),
   recommendedDressSize: "M",
@@ -185,6 +196,7 @@ function createFabricPatternCanvas(item, size = 240) {
     }
   }
 
+  // Subtle seamless micro-knit weave
   ctx.fillStyle = "rgba(255,255,255,0.08)";
   for (let y = 0; y < size; y += 3) {
     ctx.fillRect(0, y, size, 1);
@@ -318,13 +330,6 @@ function renderMannequinCard(canvas, item, bustIdx) {
     ctx.fill();
   });
 
-  ctx.strokeStyle = "rgba(255,255,255,0.25)";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(cx - 43, 186);
-  ctx.quadraticCurveTo(cx, 194, cx + 43, 186);
-  ctx.stroke();
-
   ctx.restore();
 }
 
@@ -387,7 +392,7 @@ function selectSwimwear(id) {
   document.getElementById("activeGarmentLabel").textContent =
     `Selected: #${String(item.id).padStart(2, "0")} ${item.name} (${item.cut})`;
   renderCatalog();
-  runVirtualTryOn();
+  renderTryOnComposite();
 }
 
 function syncBustSelection(val) {
@@ -396,16 +401,16 @@ function syncBustSelection(val) {
   document.getElementById("bustSlider").value = state.bustIndex;
   document.getElementById("bustReadout").textContent = BUST_PROFILES[state.bustIndex].label;
   renderCatalog();
-  runVirtualTryOn();
+  renderTryOnComposite();
 }
 
 // =========================================================================
 // 6. STUDIO SUBJECT PRESETS & CUSTOM MODEL PHOTO UPLOADER
 // =========================================================================
 const MODEL_PRESETS = [
-  { name: "Studio Model A", bgTop: "#EFE7DC", bgBot: "#D9CBB8", skin: "#E7B99B", hair: "#2B1E1A", origSuit: "#3A3635" },
-  { name: "Resort Model B", bgTop: "#D9E8EE", bgBot: "#EFE3CE", skin: "#C68B66", hair: "#1B1513", origSuit: "#2B4C59" },
-  { name: "Editorial C", bgTop: "#EAE2DA", bgBot: "#CFC2B4", skin: "#F0C9B1", hair: "#6E432C", origSuit: "#4A3F3B" }
+  { name: "Studio Model A", bgTop: "#EFE7DC", bgBot: "#D9CBB8", skin: "#E7B99B", hair: "#2B1E1A", origTop: "#3A6B78" },
+  { name: "Resort Model B", bgTop: "#D9E8EE", bgBot: "#EFE3CE", skin: "#C68B66", hair: "#1B1513", origTop: "#2B4C59" },
+  { name: "Editorial C", bgTop: "#EAE2DA", bgBot: "#CFC2B4", skin: "#F0C9B1", hair: "#6E432C", origTop: "#5E4B45" }
 ];
 
 function drawPresetSubject(ctx, w, h, presetIdx) {
@@ -418,11 +423,13 @@ function drawPresetSubject(ctx, w, h, presetIdx) {
 
   const cx = w / 2;
 
+  // Hair back
   ctx.fillStyle = p.hair;
   ctx.beginPath();
   ctx.ellipse(cx, 128, 52, 82, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Skin body
   ctx.fillStyle = p.skin;
   ctx.fillRect(cx - 15, 136, 30, 34);
   ctx.beginPath();
@@ -439,7 +446,14 @@ function drawPresetSubject(ctx, w, h, presetIdx) {
   ctx.closePath();
   ctx.fill();
 
+  // Arms
   ctx.fillStyle = p.skin;
+  ctx.beginPath();
+  ctx.roundRect(cx - 94, 185, 22, 195, 11);
+  ctx.roundRect(cx + 72, 185, 22, 195, 11);
+  ctx.fill();
+
+  // Head & Face
   ctx.beginPath();
   ctx.ellipse(cx, 102, 33, 42, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -460,29 +474,25 @@ function drawPresetSubject(ctx, w, h, presetIdx) {
   ctx.ellipse(cx + 12, 100, 4, 2.3, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = "rgba(90,55,40,0.45)";
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(cx, 103);
-  ctx.lineTo(cx - 2, 114);
-  ctx.lineTo(cx + 2, 115);
-  ctx.stroke();
-
   ctx.fillStyle = "#C4746B";
   ctx.beginPath();
   ctx.ellipse(cx, 125, 8.5, 3.6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = p.origSuit;
+  // Original T-shirt outfit (so user sees real clothing removal + swimwear replacement)
+  ctx.fillStyle = p.origTop;
   ctx.beginPath();
-  ctx.moveTo(cx - 42, 174);
-  ctx.lineTo(cx + 42, 174);
-  ctx.lineTo(cx + 52, 232);
-  ctx.lineTo(cx + 46, 326);
-  ctx.quadraticCurveTo(cx + 68, 378, cx + 66, 415);
-  ctx.quadraticCurveTo(cx, 435, cx - 66, 415);
-  ctx.quadraticCurveTo(cx - 68, 378, cx - 46, 326);
-  ctx.lineTo(cx - 52, 232);
+  ctx.moveTo(cx - 24, 164);
+  ctx.lineTo(cx - 86, 178);
+  ctx.lineTo(cx - 102, 265);
+  ctx.lineTo(cx - 68, 272);
+  ctx.lineTo(cx - 56, 435);
+  ctx.lineTo(cx + 56, 435);
+  ctx.lineTo(cx + 68, 272);
+  ctx.lineTo(cx + 102, 265);
+  ctx.lineTo(cx + 86, 178);
+  ctx.lineTo(cx + 24, 164);
+  ctx.quadraticCurveTo(cx, 180, cx - 24, 164);
   ctx.closePath();
   ctx.fill();
 }
@@ -492,7 +502,16 @@ function loadPresetModel(idx, btn) {
   state.customModelImg = null;
   document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
-  runVirtualTryOn();
+  state.anchors = {
+    leftShoulder:  { x: 0.34, y: 0.275 },
+    rightShoulder: { x: 0.66, y: 0.275 },
+    leftWaist:     { x: 0.38, y: 0.51 },
+    rightWaist:    { x: 0.62, y: 0.51 },
+    leftHip:       { x: 0.34, y: 0.65 },
+    rightHip:      { x: 0.66, y: 0.65 },
+    crotch:        { x: 0.50, y: 0.73 }
+  };
+  renderTryOnComposite();
 }
 
 function handleModelUpload(event) {
@@ -504,8 +523,8 @@ function handleModelUpload(event) {
     img.onload = () => {
       state.customModelImg = img;
       document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
-      showToast("Photo uploaded • Face, hair & background locked");
-      runVirtualTryOn();
+      autoDetectBodyAndRender();
+      showToast("Foto diunggah • Auto-deteksi postur & warna kulit diterapkan");
     };
     img.src = e.target.result;
   };
@@ -513,171 +532,523 @@ function handleModelUpload(event) {
 }
 
 // =========================================================================
-// 7. VIRTUAL TRY-ON ENGINE (GEMINI AI API + REAL-TIME CANVAS FIT ENGINE)
+// 7. AUTO BODY LANDMARK DETECTION + SKIN INPAINTING + 3D SWIMWEAR ENGINE
+//    (100% CLIENT-SIDE — ZERO API KEYS REQUIRED)
 // =========================================================================
-async function runVirtualTryOn() {
+let mpPose = null;
+if (typeof Pose !== "undefined") {
+  try {
+    mpPose = new Pose({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`
+    });
+    mpPose.setOptions({
+      modelComplexity: 1,
+      smoothLandmarks: true,
+      minDetectionConfidence: 0.45,
+      minTrackingConfidence: 0.45
+    });
+  } catch (e) {
+    mpPose = null;
+  }
+}
+
+async function autoDetectBodyAndRender() {
+  renderOriginalToCanvas();
   const origCanvas = document.getElementById("canvasOriginal");
-  const resCanvas = document.getElementById("canvasResult");
-  const w = origCanvas.width = resCanvas.width = 450;
-  const h = origCanvas.height = resCanvas.height = 600;
 
-  const oCtx = origCanvas.getContext("2d");
-  const rCtx = resCanvas.getContext("2d");
+  // 1. Try MediaPipe Pose if loaded
+  if (mpPose && state.customModelImg) {
+    try {
+      await new Promise((resolve) => {
+        const timeout = setTimeout(resolve, 1800);
+        mpPose.onResults((results) => {
+          clearTimeout(timeout);
+          if (results.poseLandmarks) {
+            const lm = results.poseLandmarks;
+            // MediaPipe indices: 11=left_shoulder, 12=right_shoulder, 23=left_hip, 24=right_hip
+            const rSh = lm[12];
+            const lSh = lm[11];
+            const rHp = lm[24];
+            const lHp = lm[23];
+            if (rSh && lSh && rHp && lHp) {
+              const sLeft = Math.min(rSh.x, lSh.x);
+              const sRight = Math.max(rSh.x, lSh.x);
+              const sY = (rSh.y + lSh.y) / 2;
+              const hLeft = Math.min(rHp.x, lHp.x);
+              const hRight = Math.max(rHp.x, lHp.x);
+              const hY = (rHp.y + lHp.y) / 2;
+              const torsoH = Math.max(0.25, hY - sY);
 
-  if (state.customModelImg) {
-    const scale = Math.max(w / state.customModelImg.width, h / state.customModelImg.height);
-    const dw = state.customModelImg.width * scale;
-    const dh = state.customModelImg.height * scale;
-    oCtx.drawImage(state.customModelImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
-  } else {
-    drawPresetSubject(oCtx, w, h, state.activePreset);
+              state.anchors.leftShoulder  = { x: clamp01(sLeft + 0.02), y: clamp01(sY) };
+              state.anchors.rightShoulder = { x: clamp01(sRight - 0.02), y: clamp01(sY) };
+              state.anchors.leftWaist     = { x: clamp01((sLeft + hLeft) * 0.5 + 0.03), y: clamp01(sY + torsoH * 0.58) };
+              state.anchors.rightWaist    = { x: clamp01((sRight + hRight) * 0.5 - 0.03), y: clamp01(sY + torsoH * 0.58) };
+              state.anchors.leftHip       = { x: clamp01(hLeft - 0.03), y: clamp01(hY + torsoH * 0.14) };
+              state.anchors.rightHip      = { x: clamp01(hRight + 0.03), y: clamp01(hY + torsoH * 0.14) };
+              state.anchors.crotch        = { x: clamp01((hLeft + hRight) * 0.5), y: clamp01(hY + torsoH * 0.34) };
+            }
+          }
+          resolve();
+        });
+        mpPose.send({ image: origCanvas });
+      });
+      renderTryOnComposite();
+      return;
+    } catch (e) {
+      // Fall through to deterministic pixel vision estimator
+    }
   }
 
+  // 2. Deterministic Pixel-Vision Torso & Skin Silhouette Estimator (works 100% offline)
+  estimateAnchorsFromPixels(origCanvas);
+  renderTryOnComposite();
+}
+
+function clamp01(v) {
+  return Math.max(0.05, Math.min(0.95, v));
+}
+
+function estimateAnchorsFromPixels(canvas) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const ctx = canvas.getContext("2d");
+  const imgData = ctx.getImageData(0, 0, w, h).data;
+
+  // Sample border background color
+  let bgR = 0, bgG = 0, bgB = 0, bgCount = 0;
+  for (let y = 0; y < h; y += 8) {
+    for (const x of [4, w - 5]) {
+      const idx = (y * w + x) * 4;
+      bgR += imgData[idx];
+      bgG += imgData[idx + 1];
+      bgB += imgData[idx + 2];
+      bgCount++;
+    }
+  }
+  bgR /= bgCount; bgG /= bgCount; bgB /= bgCount;
+
+  // Scan horizontal foreground span at chest (y=35%) and hip (y=68%)
+  const findSpan = (yNorm) => {
+    const y = Math.floor(h * yNorm);
+    let minX = w, maxX = 0, found = 0;
+    for (let x = Math.floor(w * 0.12); x < Math.floor(w * 0.88); x += 2) {
+      const idx = (y * w + x) * 4;
+      const dist = Math.hypot(imgData[idx] - bgR, imgData[idx + 1] - bgG, imgData[idx + 2] - bgB);
+      if (dist > 34) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        found++;
+      }
+    }
+    if (found < 15 || maxX - minX < w * 0.2) return { left: 0.30, right: 0.70 };
+    return { left: minX / w, right: maxX / w };
+  };
+
+  // Detect whether head is visible at top or photo is cropped at neck/shoulders (like a torso shot)
+  let topSkinRows = 0;
+  for (let y = Math.floor(h * 0.04); y < Math.floor(h * 0.16); y += 2) {
+    const idx = (y * w + Math.floor(w * 0.5)) * 4;
+    if (isSkinRGB(imgData[idx], imgData[idx + 1], imgData[idx + 2])) topSkinRows++;
+  }
+  const isCroppedTorso = topSkinRows > 6;
+  const shoulderY = isCroppedTorso ? 0.12 : 0.26;
+  const chestSpan = findSpan(shoulderY + 0.14);
+  const hipSpan = findSpan(Math.min(0.85, shoulderY + 0.48));
+
+  const torsoW = Math.min(0.46, Math.max(0.28, (chestSpan.right - chestSpan.left) * 0.62));
+  const midX = (chestSpan.left + chestSpan.right) * 0.5;
+
+  state.anchors.leftShoulder  = { x: clamp01(midX - torsoW * 0.48), y: shoulderY };
+  state.anchors.rightShoulder = { x: clamp01(midX + torsoW * 0.48), y: shoulderY };
+  state.anchors.leftWaist     = { x: clamp01(midX - torsoW * 0.41), y: clamp01(shoulderY + 0.32) };
+  state.anchors.rightWaist    = { x: clamp01(midX + torsoW * 0.41), y: clamp01(shoulderY + 0.32) };
+  state.anchors.leftHip       = { x: clamp01(midX - Math.max(torsoW * 0.52, (hipSpan.right - hipSpan.left) * 0.34)), y: clamp01(shoulderY + 0.50) };
+  state.anchors.rightHip      = { x: clamp01(midX + Math.max(torsoW * 0.52, (hipSpan.right - hipSpan.left) * 0.34)), y: clamp01(shoulderY + 0.50) };
+  state.anchors.crotch        = { x: clamp01(midX), y: clamp01(shoulderY + 0.64) };
+}
+
+function isSkinRGB(r, g, b) {
+  // Broad YCbCr + RGB human skin classifier covering light to deep skin tones
+  const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+  const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+  return (r > 55 && g > 35 && b > 20 && r > g && r > b && Math.abs(r - g) > 10 && cr >= 132 && cr <= 178 && cb >= 76 && cb <= 128);
+}
+
+function sampleSubjectSkinTone(ctx, w, h) {
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const samples = [];
+  // Scan neck, upper chest, and arms (left/right flanks)
+  for (let y = Math.floor(h * 0.05); y < Math.floor(h * 0.85); y += 4) {
+    for (let x = Math.floor(w * 0.08); x < Math.floor(w * 0.92); x += 4) {
+      const idx = (y * w + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (isSkinRGB(r, g, b)) {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        samples.push({ r, g, b, lum });
+      }
+    }
+  }
+
+  if (samples.length < 25) {
+    return {
+      base: "rgb(224, 178, 148)",
+      light: "rgb(242, 202, 174)",
+      shadow: "rgb(184, 136, 108)",
+      deepShadow: "rgb(148, 102, 78)"
+    };
+  }
+
+  samples.sort((a, b) => a.lum - b.lum);
+  const mid = samples[Math.floor(samples.length * 0.52)];
+  const hi  = samples[Math.floor(samples.length * 0.80)];
+  const lo  = samples[Math.floor(samples.length * 0.22)];
+
+  return {
+    base: `rgb(${mid.r}, ${mid.g}, ${mid.b})`,
+    light: `rgb(${Math.min(255, hi.r + 6)}, ${Math.min(255, hi.g + 5)}, ${Math.min(255, hi.b + 4)})`,
+    shadow: `rgb(${lo.r}, ${lo.g}, ${lo.b})`,
+    deepShadow: `rgb(${Math.max(40, lo.r - 28)}, ${Math.max(25, lo.g - 26)}, ${Math.max(20, lo.b - 24)})`
+  };
+}
+
+function renderOriginalToCanvas() {
+  const origCanvas = document.getElementById("canvasOriginal");
+  if (state.customModelImg) {
+    const maxDim = 680;
+    let w = state.customModelImg.naturalWidth || state.customModelImg.width;
+    let h = state.customModelImg.naturalHeight || state.customModelImg.height;
+    if (w > maxDim || h > maxDim) {
+      const ratio = Math.min(maxDim / w, maxDim / h);
+      w = Math.round(w * ratio);
+      h = Math.round(h * ratio);
+    }
+    origCanvas.width = w;
+    origCanvas.height = h;
+    origCanvas.getContext("2d").drawImage(state.customModelImg, 0, 0, w, h);
+  } else {
+    origCanvas.width = 480;
+    origCanvas.height = 640;
+    drawPresetSubject(origCanvas.getContext("2d"), 480, 640, state.activePreset);
+  }
+}
+
+function renderTryOnComposite() {
+  renderOriginalToCanvas();
+  const origCanvas = document.getElementById("canvasOriginal");
+  const resCanvas = document.getElementById("canvasResult");
+  const w = resCanvas.width = origCanvas.width;
+  const h = resCanvas.height = origCanvas.height;
+
+  const rCtx = resCanvas.getContext("2d");
+  // Start with exact original image so face, hair, and background remain 100% locked
   rCtx.drawImage(origCanvas, 0, 0);
 
+  const skin = sampleSubjectSkinTone(origCanvas.getContext("2d"), w, h);
   const item = SWIMWEAR_CATALOG.find(s => s.id === state.selectedSwimId);
   const prof = BUST_PROFILES[state.bustIndex];
 
-  if (state.geminiApiKey && state.customModelImg) {
-    await runGeminiApiTryOn(origCanvas, rCtx, item, prof);
-  } else {
-    compositeSwimwearOnSubject(rCtx, w, h, item, prof);
+  const a = state.anchors;
+  const ls = { x: a.leftShoulder.x * w,  y: a.leftShoulder.y * h };
+  const rs = { x: a.rightShoulder.x * w, y: a.rightShoulder.y * h };
+  const lw = { x: a.leftWaist.x * w,     y: a.leftWaist.y * h };
+  const rw = { x: a.rightWaist.x * w,    y: a.rightWaist.y * h };
+  const lh = { x: a.leftHip.x * w,       y: a.leftHip.y * h };
+  const rh = { x: a.rightHip.x * w,      y: a.rightHip.y * h };
+  const cr = { x: a.crotch.x * w,        y: a.crotch.y * h };
+
+  const shoulderMidX = (ls.x + rs.x) * 0.5;
+  const shoulderMidY = (ls.y + rs.y) * 0.5;
+  const shoulderSpan = Math.hypot(rs.x - ls.x, rs.y - ls.y);
+  const torsoHeight  = Math.max(80, cr.y - shoulderMidY);
+
+  // -----------------------------------------------------------------------
+  // STAGE A: SLEEVE & COLLAR CLOTHING REMOVAL -> ANATOMICAL SKIN SYNTHESIS
+  // Replaces original shirt/sleeves around shoulders, décolletage, upper arms
+  // & high-cut upper hips with realistic shaded skin matching the subject!
+  // -----------------------------------------------------------------------
+  if (state.inpaintStrength > 0.02) {
+    rCtx.save();
+    rCtx.globalAlpha = state.inpaintStrength;
+
+    // 1. Synthesize realistic neck, shoulders, décolletage & upper arms skin region
+    const skinGrad = rCtx.createLinearGradient(ls.x - shoulderSpan * 0.25, shoulderMidY, rs.x + shoulderSpan * 0.25, cr.y);
+    skinGrad.addColorStop(0, skin.shadow);
+    skinGrad.addColorStop(0.28, skin.base);
+    skinGrad.addColorStop(0.52, skin.light);
+    skinGrad.addColorStop(0.76, skin.base);
+    skinGrad.addColorStop(1, skin.shadow);
+
+    rCtx.fillStyle = skinGrad;
+    rCtx.beginPath();
+    // Neck base
+    rCtx.moveTo(shoulderMidX - shoulderSpan * 0.19, shoulderMidY - torsoHeight * 0.08);
+    rCtx.lineTo(shoulderMidX + shoulderSpan * 0.19, shoulderMidY - torsoHeight * 0.08);
+    // Right shoulder & outer sleeve/upper arm replacement
+    rCtx.quadraticCurveTo(rs.x + shoulderSpan * 0.22, rs.y + torsoHeight * 0.03, rs.x + shoulderSpan * 0.30, rs.y + torsoHeight * 0.42);
+    rCtx.lineTo(rs.x + shoulderSpan * 0.13, rs.y + torsoHeight * 0.44);
+    // Right torso side & high-cut hip skin
+    rCtx.lineTo(rw.x + shoulderSpan * 0.03, rw.y);
+    rCtx.quadraticCurveTo(rh.x + shoulderSpan * 0.08, rh.y, rh.x + shoulderSpan * 0.04, cr.y + torsoHeight * 0.14);
+    rCtx.lineTo(cr.x + shoulderSpan * 0.06, cr.y + torsoHeight * 0.16);
+    rCtx.lineTo(cr.x - shoulderSpan * 0.06, cr.y + torsoHeight * 0.16);
+    rCtx.lineTo(lh.x - shoulderSpan * 0.04, cr.y + torsoHeight * 0.14);
+    rCtx.quadraticCurveTo(lh.x - shoulderSpan * 0.08, lh.y, lw.x - shoulderSpan * 0.03, lw.y);
+    // Left torso side & left sleeve/upper arm replacement
+    rCtx.lineTo(ls.x - shoulderSpan * 0.13, ls.y + torsoHeight * 0.44);
+    rCtx.lineTo(ls.x - shoulderSpan * 0.30, ls.y + torsoHeight * 0.42);
+    rCtx.quadraticCurveTo(ls.x - shoulderSpan * 0.22, ls.y + torsoHeight * 0.03, shoulderMidX - shoulderSpan * 0.19, shoulderMidY - torsoHeight * 0.08);
+    rCtx.closePath();
+    rCtx.fill();
+
+    // Soft anatomical shading: clavicles, under-arm creases, & cleavage shadow
+    rCtx.strokeStyle = skin.shadow;
+    rCtx.lineWidth = Math.max(1.5, shoulderSpan * 0.012);
+    rCtx.beginPath();
+    // Clavicles
+    rCtx.moveTo(ls.x + shoulderSpan * 0.04, ls.y + torsoHeight * 0.04);
+    rCtx.quadraticCurveTo(shoulderMidX - shoulderSpan * 0.12, shoulderMidY + torsoHeight * 0.07, shoulderMidX - shoulderSpan * 0.03, shoulderMidY + torsoHeight * 0.06);
+    rCtx.moveTo(rs.x - shoulderSpan * 0.04, rs.y + torsoHeight * 0.04);
+    rCtx.quadraticCurveTo(shoulderMidX + shoulderSpan * 0.12, shoulderMidY + torsoHeight * 0.07, shoulderMidX + shoulderSpan * 0.03, shoulderMidY + torsoHeight * 0.06);
+    // Underarm/arm separation shadow
+    rCtx.moveTo(ls.x + shoulderSpan * 0.02, ls.y + torsoHeight * 0.16);
+    rCtx.lineTo(lw.x - shoulderSpan * 0.01, lw.y - torsoHeight * 0.04);
+    rCtx.moveTo(rs.x - shoulderSpan * 0.02, rs.y + torsoHeight * 0.16);
+    rCtx.lineTo(rw.x + shoulderSpan * 0.01, rw.y - torsoHeight * 0.04);
+    rCtx.stroke();
+
+    // Soft décolletage cleavage shadow inside the wide deep U-neck
+    const cleavY = shoulderMidY + torsoHeight * 0.26;
+    const cleavGrad = rCtx.createRadialGradient(shoulderMidX, cleavY, 1, shoulderMidX, cleavY, shoulderSpan * 0.14);
+    cleavGrad.addColorStop(0, skin.deepShadow);
+    cleavGrad.addColorStop(1, "rgba(0,0,0,0)");
+    rCtx.fillStyle = cleavGrad;
+    rCtx.beginPath();
+    rCtx.arc(shoulderMidX, cleavY, shoulderSpan * 0.14, 0, Math.PI * 2);
+    rCtx.fill();
+
+    rCtx.restore();
   }
 
-  updateComparisonView();
-}
+  // -----------------------------------------------------------------------
+  // STAGE B: SEAMLESS ONE-PIECE SWIMWEAR WARP & 3D VOLUMETRIC BUST RENDER
+  // -----------------------------------------------------------------------
+  const patternCanvas = createFabricPatternCanvas(item, Math.max(180, Math.round(shoulderSpan * 0.9)));
+  const fabricPattern = rCtx.createPattern(patternCanvas, "repeat");
 
-function compositeSwimwearOnSubject(ctx, w, h, item, prof) {
-  const cx = w / 2;
-  const patternCanvas = createFabricPatternCanvas(item, 260);
-  const fabricPattern = ctx.createPattern(patternCanvas, "repeat");
+  const bustCenterY = shoulderMidY + torsoHeight * (0.29 + prof.lift * 0.0025);
+  const uNeckBottomY = shoulderMidY + torsoHeight * (0.37 + prof.lift * 0.002);
+  const bustRadius = shoulderSpan * 0.175 * prof.scale;
+  const bustOffsetX = shoulderSpan * 0.17 * prof.spread;
 
-  const bustRadius = 31 * prof.scale;
-  const bustOffsetX = 29 * prof.spread;
-  const bustCenterY = 248 + prof.lift * 0.55;
-  const uNeckBottomY = 276 + prof.lift * 0.45;
+  // Spaghetti strap anchor points on shoulders
+  const lStrapOutX = ls.x + shoulderSpan * 0.08;
+  const lStrapInX  = ls.x + shoulderSpan * 0.125;
+  const rStrapOutX = rs.x - shoulderSpan * 0.08;
+  const rStrapInX  = rs.x - shoulderSpan * 0.125;
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(cx - 50, 172);
-  ctx.lineTo(cx - 48, 212);
-  ctx.bezierCurveTo(
-    cx - bustOffsetX - bustRadius * 1.15, bustCenterY - 14,
-    cx - bustOffsetX - bustRadius * 1.15, bustCenterY + bustRadius * 0.95,
-    cx - 50, 326
+  rCtx.save();
+  rCtx.beginPath();
+  // Left spaghetti strap
+  rCtx.moveTo(lStrapOutX, ls.y + torsoHeight * 0.01);
+  rCtx.lineTo(ls.x + shoulderSpan * 0.06, shoulderMidY + torsoHeight * 0.16);
+  // Left voluptuous outer bust curve
+  rCtx.bezierCurveTo(
+    shoulderMidX - bustOffsetX - bustRadius * 1.15, bustCenterY - bustRadius * 0.45,
+    shoulderMidX - bustOffsetX - bustRadius * 1.15, bustCenterY + bustRadius * 0.95,
+    lw.x, lw.y
   );
-  ctx.quadraticCurveTo(cx - 76, 378, cx - 72, 412);
-  ctx.quadraticCurveTo(cx - 32, 428, cx - 10, 464);
-  ctx.lineTo(cx + 10, 464);
-  ctx.quadraticCurveTo(cx + 32, 428, cx + 72, 412);
-  ctx.quadraticCurveTo(cx + 76, 378, cx + 50, 326);
-  ctx.bezierCurveTo(
-    cx + bustOffsetX + bustRadius * 1.15, bustCenterY + bustRadius * 0.95,
-    cx + bustOffsetX + bustRadius * 1.15, bustCenterY - 14,
-    cx + 48, 212
+  // High-waisted hip & high-cut leg opening
+  rCtx.quadraticCurveTo(lh.x - shoulderSpan * 0.03, lh.y - torsoHeight * 0.04, lh.x, lh.y);
+  rCtx.quadraticCurveTo((lh.x + cr.x) * 0.5, lh.y + torsoHeight * 0.04, cr.x - shoulderSpan * 0.055, cr.y);
+  rCtx.lineTo(cr.x + shoulderSpan * 0.055, cr.y);
+  rCtx.quadraticCurveTo((rh.x + cr.x) * 0.5, rh.y + torsoHeight * 0.04, rh.x, rh.y);
+  rCtx.quadraticCurveTo(rh.x + shoulderSpan * 0.03, rh.y - torsoHeight * 0.04, rw.x, rw.y);
+  // Right voluptuous outer bust curve
+  rCtx.bezierCurveTo(
+    shoulderMidX + bustOffsetX + bustRadius * 1.15, bustCenterY + bustRadius * 0.95,
+    shoulderMidX + bustOffsetX + bustRadius * 1.15, bustCenterY - bustRadius * 0.45,
+    rs.x - shoulderSpan * 0.06, shoulderMidY + torsoHeight * 0.16
   );
-  ctx.lineTo(cx + 50, 172);
-  ctx.lineTo(cx + 42, 172);
-  ctx.bezierCurveTo(
-    cx + 40, uNeckBottomY,
-    cx - 40, uNeckBottomY,
-    cx - 42, 172
+  // Right spaghetti strap
+  rCtx.lineTo(rStrapOutX, rs.y + torsoHeight * 0.01);
+  rCtx.lineTo(rStrapInX, rs.y + torsoHeight * 0.01);
+  // Wide Deep U-Neck / Low-Cut Neckline scoop
+  rCtx.bezierCurveTo(
+    shoulderMidX + shoulderSpan * 0.25, uNeckBottomY,
+    shoulderMidX - shoulderSpan * 0.25, uNeckBottomY,
+    lStrapInX, ls.y + torsoHeight * 0.01
   );
-  ctx.closePath();
+  rCtx.closePath();
 
-  ctx.fillStyle = fabricPattern;
-  ctx.fill();
+  // Fill with real fabric print
+  rCtx.fillStyle = fabricPattern;
+  rCtx.fill();
 
-  ctx.strokeStyle = item.accentColor;
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
+  // Seamless soft trim edge
+  rCtx.strokeStyle = item.accentColor;
+  rCtx.lineWidth = Math.max(1.4, shoulderSpan * 0.009);
+  rCtx.stroke();
 
+  // Ambient occlusion & torso side shading so fabric wraps around 3D body
+  const torsoWrapGrad = rCtx.createLinearGradient(lh.x, shoulderMidY, rh.x, shoulderMidY);
+  torsoWrapGrad.addColorStop(0, "rgba(35, 22, 18, 0.26)");
+  torsoWrapGrad.addColorStop(0.22, "rgba(255, 255, 255, 0.06)");
+  torsoWrapGrad.addColorStop(0.50, "rgba(255, 255, 255, 0.14)");
+  torsoWrapGrad.addColorStop(0.78, "rgba(255, 255, 255, 0.06)");
+  torsoWrapGrad.addColorStop(1, "rgba(35, 22, 18, 0.26)");
+  rCtx.fillStyle = torsoWrapGrad;
+  rCtx.fill();
+
+  // 3D Sculpted Bust Highlights, Under-Bust Tension & Apex Contour
   [-1, 1].forEach(dir => {
-    const bx = cx + dir * bustOffsetX;
+    const bx = shoulderMidX + dir * bustOffsetX;
     const by = bustCenterY;
-    const bGrad = ctx.createRadialGradient(
-      bx - dir * 6, by - 8, bustRadius * 0.12,
-      bx, by + 4, bustRadius * 1.08
-    );
-    bGrad.addColorStop(0, "rgba(255,255,255,0.34)");
-    bGrad.addColorStop(0.65, "rgba(255,255,255,0.03)");
-    bGrad.addColorStop(1, "rgba(45,28,22,0.28)");
-    ctx.fillStyle = bGrad;
-    ctx.beginPath();
-    ctx.arc(bx, by, bustRadius, 0, Math.PI * 2);
-    ctx.fill();
 
+    const bGrad = rCtx.createRadialGradient(
+      bx - dir * (bustRadius * 0.22), by - (bustRadius * 0.26), bustRadius * 0.12,
+      bx, by + (bustRadius * 0.12), bustRadius * 1.08
+    );
+    bGrad.addColorStop(0, "rgba(255, 255, 255, 0.36)");
+    bGrad.addColorStop(0.62, "rgba(255, 255, 255, 0.03)");
+    bGrad.addColorStop(1, "rgba(42, 24, 18, 0.32)");
+
+    rCtx.fillStyle = bGrad;
+    rCtx.beginPath();
+    rCtx.arc(bx, by, bustRadius, 0, Math.PI * 2);
+    rCtx.fill();
+
+    // Subtle seamless fabric apex highlight & micro-shadow
     const apexX = bx + dir * (bustRadius * 0.14);
-    const apexY = by + bustRadius * 0.16;
-    const aGrad = ctx.createRadialGradient(apexX - 1.5, apexY - 1.5, 0.5, apexX, apexY, 6);
-    aGrad.addColorStop(0, "rgba(255,255,255,0.52)");
-    aGrad.addColorStop(0.55, "rgba(75,45,35,0.22)");
-    aGrad.addColorStop(1, "rgba(75,45,35,0)");
-    ctx.fillStyle = aGrad;
-    ctx.beginPath();
-    ctx.arc(apexX, apexY, 6, 0, Math.PI * 2);
-    ctx.fill();
+    const apexY = by + bustRadius * 0.15;
+    const apexR = Math.max(3.5, bustRadius * 0.19);
+    const aGrad = rCtx.createRadialGradient(apexX - 1.5, apexY - 1.5, 0.5, apexX, apexY, apexR);
+    aGrad.addColorStop(0, "rgba(255, 255, 255, 0.54)");
+    aGrad.addColorStop(0.55, "rgba(75, 45, 35, 0.24)");
+    aGrad.addColorStop(1, "rgba(75, 45, 35, 0)");
+    rCtx.fillStyle = aGrad;
+    rCtx.beginPath();
+    rCtx.arc(apexX, apexY, apexR, 0, Math.PI * 2);
+    rCtx.fill();
   });
 
-  ctx.restore();
+  // High-waisted seamless waist contour sheen
+  rCtx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+  rCtx.lineWidth = 1.2;
+  rCtx.beginPath();
+  rCtx.moveTo(lw.x + 2, lw.y);
+  rCtx.quadraticCurveTo(shoulderMidX, (lw.y + rw.y) * 0.5 + torsoHeight * 0.03, rw.x - 2, rw.y);
+  rCtx.stroke();
+
+  rCtx.restore();
+
+  updateComparisonView();
+  drawAnchorPinsOverlay();
 }
 
-async function runGeminiApiTryOn(origCanvas, rCtx, item, prof) {
-  const btn = document.getElementById("generateBtn");
-  btn.textContent = "⏳ Gemini AI Rendering...";
-  btn.disabled = true;
+// =========================================================================
+// 8. INTERACTIVE BODY ANCHOR PINS, SPLIT SLIDER & FIT OVERLAY SLIDER
+// =========================================================================
+function toggleAnchorPins(checked) {
+  state.showPins = checked;
+  const pinCanvas = document.getElementById("canvasOverlayPins");
+  pinCanvas.style.pointerEvents = checked ? "auto" : "none";
+  drawAnchorPinsOverlay();
+}
 
-  try {
-    const base64Image = origCanvas.toDataURL("image/jpeg", 0.9).split(",")[1];
-    const prompt = [
-      `Virtual swimwear try-on edit. Dress the person in the exact swimwear described: `,
-      `${item.name} (${item.cut}, ${item.fabric}, soft base color ${item.baseColor} with ${item.pattern} print). `,
-      `Adjust bust silhouette and seamless fabric fit to match: ${prof.label} (${prof.supportNote}). `,
-      `CRITICAL PRESERVATION RULES: Keep the person's exact uploaded face, facial features, expression, exact hair style and color, skin tone, pose, and exact original background 100% unchanged. Only replace the torso swimwear garment.`
-    ].join("");
+function drawAnchorPinsOverlay() {
+  const origCanvas = document.getElementById("canvasOriginal");
+  const pinCanvas = document.getElementById("canvasOverlayPins");
+  pinCanvas.width = origCanvas.width;
+  pinCanvas.height = origCanvas.height;
+  const ctx = pinCanvas.getContext("2d");
+  ctx.clearRect(0, 0, pinCanvas.width, pinCanvas.height);
 
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(state.geminiApiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inlineData: { mimeType: "image/jpeg", data: base64Image } }
-            ]
-          }]
-        })
-      }
-    );
+  if (!state.showPins) return;
 
-    const data = await resp.json();
-    const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-    if (part?.inlineData?.data) {
-      const outImg = new Image();
-      outImg.onload = () => {
-        rCtx.clearRect(0, 0, origCanvas.width, origCanvas.height);
-        rCtx.drawImage(outImg, 0, 0, origCanvas.width, origCanvas.height);
-        updateComparisonView();
-        showToast("Gemini AI Virtual Try-On complete!");
-      };
-      outImg.src = `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`;
-    } else {
-      throw new Error("Fallback to Studio Fit Engine");
+  const labels = {
+    leftShoulder: "L-Shoulder",
+    rightShoulder: "R-Shoulder",
+    leftWaist: "L-Waist",
+    rightWaist: "R-Waist",
+    leftHip: "L-Hip",
+    rightHip: "R-Hip",
+    crotch: "Hem"
+  };
+
+  Object.entries(state.anchors).forEach(([key, pt]) => {
+    const px = pt.x * pinCanvas.width;
+    const py = pt.y * pinCanvas.height;
+
+    ctx.fillStyle = "#B86B4B";
+    ctx.beginPath();
+    ctx.arc(px, py, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(28,25,23,0.82)";
+    ctx.font = "700 11px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(labels[key], px + 11, py + 4);
+  });
+}
+
+(function initInteractiveViewport() {
+  const vp = document.getElementById("comparisonViewport");
+  const pinCanvas = document.getElementById("canvasOverlayPins");
+  let draggingSplit = false;
+  let activePinKey = null;
+
+  const getNormCoords = (clientX, clientY) => {
+    const rect = vp.getBoundingClientRect();
+    return {
+      x: clamp01((clientX - rect.left) / rect.width),
+      y: clamp01((clientY - rect.top) / rect.height)
+    };
+  };
+
+  pinCanvas.addEventListener("pointerdown", e => {
+    if (!state.showPins) return;
+    const pos = getNormCoords(e.clientX, e.clientY);
+    let closest = null, bestDist = 0.06;
+    Object.entries(state.anchors).forEach(([k, pt]) => {
+      const d = Math.hypot(pt.x - pos.x, pt.y - pos.y);
+      if (d < bestDist) { bestDist = d; closest = k; }
+    });
+    if (closest) {
+      activePinKey = closest;
+      e.stopPropagation();
     }
-  } catch (err) {
-    compositeSwimwearOnSubject(rCtx, origCanvas.width, origCanvas.height, item, prof);
-    showToast("Applied Studio Canvas Fit Engine (check API key quota if needed)");
-  } finally {
-    btn.textContent = "✨ Generate Try-On";
-    btn.disabled = false;
-  }
-}
+  });
 
-// =========================================================================
-// 8. BEFORE/AFTER SPLIT SLIDER & FIT OVERLAY OPACITY SLIDER
-// =========================================================================
+  vp.addEventListener("pointerdown", e => {
+    if (activePinKey) return;
+    draggingSplit = true;
+    const rect = vp.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+    updateSplit(pct);
+  });
+
+  window.addEventListener("pointermove", e => {
+    if (activePinKey) {
+      const pos = getNormCoords(e.clientX, e.clientY);
+      state.anchors[activePinKey] = pos;
+      renderTryOnComposite();
+      return;
+    }
+    if (draggingSplit) {
+      const rect = vp.getBoundingClientRect();
+      const pct = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+      updateSplit(pct);
+    }
+  });
+
+  window.addEventListener("pointerup", () => {
+    draggingSplit = false;
+    activePinKey = null;
+  });
+})();
+
 function updateSplit(val) {
   state.splitPercent = Number(val);
   document.getElementById("splitSlider").value = state.splitPercent;
@@ -691,6 +1062,12 @@ function updateOverlayOpacity(val) {
   updateComparisonView();
 }
 
+function updateInpaintStrength(val) {
+  state.inpaintStrength = Number(val) / 100;
+  document.getElementById("inpaintPct").textContent = `${val}%`;
+  renderTryOnComposite();
+}
+
 function updateComparisonView() {
   const resCanvas = document.getElementById("canvasResult");
   const divider = document.getElementById("wipeDivider");
@@ -698,21 +1075,6 @@ function updateComparisonView() {
   resCanvas.style.opacity = state.overlayOpacity;
   divider.style.left = `${state.splitPercent}%`;
 }
-
-(function initViewportDrag() {
-  const vp = document.getElementById("comparisonViewport");
-  let dragging = false;
-
-  const handleMove = clientX => {
-    const rect = vp.getBoundingClientRect();
-    const pct = Math.max(0, Math.min(100, Math.round(((clientX - rect.left) / rect.width) * 100)));
-    updateSplit(pct);
-  };
-
-  vp.addEventListener("pointerdown", e => { dragging = true; handleMove(e.clientX); });
-  window.addEventListener("pointermove", e => { if (dragging) handleMove(e.clientX); });
-  window.addEventListener("pointerup", () => { dragging = false; });
-})();
 
 // =========================================================================
 // 9. CUSTOM PRODUCT UPLOADER, LOOKBOOK, SIZE CALCULATOR & SHOPPING BAG
@@ -781,7 +1143,7 @@ function saveToLookbook() {
     title: item.name,
     bustLabel: prof.label,
     date: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    thumb: merge.toDataURL("image/jpeg", 0.82)
+    thumb: merge.toDataURL("image/jpeg", 0.85)
   });
 
   localStorage.setItem("aurelia_lookbook", JSON.stringify(state.lookbook));
@@ -793,7 +1155,7 @@ function renderLookbook() {
   document.getElementById("lookCount").textContent = state.lookbook.length;
   const list = document.getElementById("lookbookList");
   if (!state.lookbook.length) {
-    list.innerHTML = `<p style="color:var(--ink-muted); font-size:0.88rem;">No saved looks yet. Generate a try-on and click <strong>Save Lookbook</strong>.</p>`;
+    list.innerHTML = `<p style="color:var(--ink-muted); font-size:0.88rem;">Belum ada look tersimpan. Klik <strong>Save Lookbook</strong> untuk menyimpan hasil try-on.</p>`;
     return;
   }
   list.innerHTML = state.lookbook.map(entry => `
@@ -852,10 +1214,10 @@ function calculateSizeGuide() {
 
   document.getElementById("sizeCalcOutput").innerHTML = `
     <div style="font-weight:700; font-size:0.95rem; margin-bottom:0.25rem;">
-      Recommended Atelier Size: <span style="color:var(--accent-dark);">${dressSize}</span> • Bust Profile: <span style="color:var(--accent-dark);">${cupDesc}</span>
+      Recommended Size: <span style="color:var(--accent-dark);">${dressSize}</span> • Bust Profile: <span style="color:var(--accent-dark);">${cupDesc}</span>
     </div>
     <div style="font-size:0.8rem; color:var(--ink-muted);">
-      Bust Differential: <strong>${diff} cm</strong>. Engineered with ${BUST_PROFILES[bustIdx].supportNote.toLowerCase()} to maintain wide deep U-neck elegance without strap dig.
+      Bust Differential: <strong>${diff} cm</strong> (${BUST_PROFILES[bustIdx].supportNote}).
     </div>
   `;
 }
@@ -863,7 +1225,7 @@ function calculateSizeGuide() {
 function applyCalculatedBust() {
   syncBustSelection(state.recommendedBustIdx);
   closeModal("sizeModal");
-  showToast(`Applied ${BUST_PROFILES[state.recommendedBustIdx].label} to Studio`);
+  showToast(`Applied ${BUST_PROFILES[state.recommendedBustIdx].label}`);
 }
 
 function addCurrentToBag() {
@@ -937,7 +1299,7 @@ function checkoutBag() {
 }
 
 // =========================================================================
-// 10. MODALS, DRAWERS & API KEY CONTROLS
+// 10. MODALS & DRAWERS
 // =========================================================================
 function openModal(id) {
   if (id === "sizeModal") calculateSizeGuide();
@@ -950,38 +1312,6 @@ function toggleDrawer(id) {
   document.getElementById(id).classList.toggle("open");
 }
 
-function saveApiKey() {
-  const val = document.getElementById("geminiKeyInput").value.trim();
-  state.geminiApiKey = val;
-  localStorage.setItem("aurelia_gemini_key", val);
-  updateApiBadge();
-  closeModal("apiModal");
-  showToast(val ? "Gemini AI Studio enabled" : "Switched to Built-In Fit Engine");
-}
-
-function clearApiKey() {
-  state.geminiApiKey = "";
-  localStorage.removeItem("aurelia_gemini_key");
-  document.getElementById("geminiKeyInput").value = "";
-  updateApiBadge();
-  closeModal("apiModal");
-  showToast("Using Built-In Studio Fit Engine");
-}
-
-function updateApiBadge() {
-  const badge = document.getElementById("engineModeBadge");
-  const btn = document.getElementById("apiStatusBtn");
-  if (state.geminiApiKey) {
-    badge.textContent = "Gemini AI Connected";
-    badge.style.background = "var(--success)";
-    btn.textContent = "Gemini AI: Active";
-  } else {
-    badge.textContent = "Studio Fit Engine Ready";
-    badge.style.background = "var(--ink)";
-    btn.textContent = "Gemini AI Key";
-  }
-}
-
 function showToast(msg) {
   const t = document.getElementById("toast");
   t.textContent = msg;
@@ -991,10 +1321,8 @@ function showToast(msg) {
 }
 
 window.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("geminiKeyInput").value = state.geminiApiKey;
-  updateApiBadge();
   renderCatalog();
   renderLookbook();
   renderBag();
-  runVirtualTryOn();
+  loadPresetModel(0, document.querySelector(".preset-btn"));
 });
