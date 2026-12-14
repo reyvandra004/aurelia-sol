@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AURELIA SOL — Seamless Boutique Swimwear & AI Virtual Try-On Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>AURELIA SOL</h1>
+    <span>Seamless Swimwear &amp; Gemini Try-On Atelier</span>
+  </div>
+  <div class="nav-actions">
+    <button class="btn" onclick="openModal('uploaderModal')">+ Upload Custom Swimwear</button>
+    <button class="btn" onclick="openModal('sizeModal')">Size &amp; Bust Calculator</button>
+    <button class="btn" onclick="openModal('apiModal')" id="apiStatusBtn">Gemini AI Key</button>
+    <button class="btn" onclick="toggleDrawer('lookbookDrawer')">Lookbook <span class="badge" id="lookCount">0</span></button>
+    <button class="btn btn-primary" onclick="toggleDrawer('bagDrawer')">Shopping Bag <span class="badge" id="bagCount">0</span></button>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- LEFT: 20 BOUTIQUE SEAMLESS SWIMWEAR CATALOG -->
+  <section class="panel">
+    <div class="section-header">
+      <div>
+        <h2>Seamless One-Piece Collection</h2>
+        <p class="section-sub">20 soft-touch patterned one-pieces • Wide deep U-neck, low-cut neckline, spaghetti straps &amp; high-waisted leg • Real fabric &amp; sculpted mannequin preview</p>
+      </div>
+      <div style="min-width: 225px;">
+        <label class="control-label" style="margin-bottom:0.25rem;">Mannequin Bust Profile</label>
+        <select id="mannequinBustSelect" onchange="syncBustSelection(this.value)">
+          <option value="0">Petite / Natural (AA–B)</option>
+          <option value="1">Balanced Full (C–DD)</option>
+          <option value="2" selected>Voluptuous Sculpted (E–G)</option>
+          <option value="3">Full-Bust Heavy (H–J)</option>
+          <option value="4">Macromastia Custom Fit (K–N+)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="filter-bar" id="filterBar">
+      <button class="chip active" data-filter="all" onclick="setFilter('all', this)">All 20 Designs</button>
+      <button class="chip" data-filter="Botanical" onclick="setFilter('Botanical', this)">Botanical &amp; Floral</button>
+      <button class="chip" data-filter="Watercolor" onclick="setFilter('Watercolor', this)">Watercolor &amp; Ombré</button>
+      <button class="chip" data-filter="Ribbed" onclick="setFilter('Ribbed', this)">Soft Textured &amp; Ribbed</button>
+      <button class="chip" data-filter="Artisan" onclick="setFilter('Artisan', this)">Artisan Prints</button>
+      <button class="chip" data-filter="Custom" onclick="setFilter('Custom', this)">Custom Uploads</button>
+    </div>
+
+    <div class="catalog-grid" id="catalogGrid"></div>
+  </section>
+
+  <!-- RIGHT: GEMINI AI VIRTUAL TRY-ON STUDIO -->
+  <section class="panel studio-sticky">
+    <div class="section-header" style="margin-bottom: 0.85rem;">
+      <div>
+        <h2>AI Virtual Try-On Studio</h2>
+        <p class="section-sub" id="activeGarmentLabel">Selected: #01 Blush Peony Silk-Touch One-Piece</p>
+      </div>
+      <span class="badge" id="engineModeBadge" style="background: var(--ink);">Studio Fit Engine Ready</span>
+    </div>
+
+    <div class="lock-pills">
+      <span class="lock-pill">✓ Exact Face Locked</span>
+      <span class="lock-pill">✓ Exact Hair Locked</span>
+      <span class="lock-pill">✓ Exact Background Locked</span>
+    </div>
+
+    <div class="studio-controls">
+      <div class="control-box">
+        <div class="control-label">
+          <span>1. Subject Photo</span>
+          <label for="modelUploadInput" style="color:var(--accent); cursor:pointer; text-decoration:underline;">Upload Photo</label>
+          <input type="file" id="modelUploadInput" accept="image/*" style="display:none" onchange="handleModelUpload(event)">
+        </div>
+        <div class="preset-thumbs">
+          <button class="preset-btn active" onclick="loadPresetModel(0, this)">Studio Model A</button>
+          <button class="preset-btn" onclick="loadPresetModel(1, this)">Resort Model B</button>
+          <button class="preset-btn" onclick="loadPresetModel(2, this)">Editorial C</button>
+        </div>
+      </div>
+
+      <div class="control-box">
+        <div class="control-label">
+          <span>2. Bust Volume &amp; Support</span>
+          <span id="bustReadout" style="color:var(--accent-dark);">Voluptuous (E–G)</span>
+        </div>
+        <input type="range" id="bustSlider" min="0" max="4" step="1" value="2" oninput="syncBustSelection(this.value)">
+        <div style="display:flex; justify-content:space-between; font-size:0.68rem; color:var(--ink-muted); margin-top:0.2rem;">
+          <span>AA–B</span>
+          <span>C–DD</span>
+          <span>E–G</span>
+          <span>H–J</span>
+          <span>Macromastia K–N+</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- DUAL COMPARISON VIEWPORT -->
+    <div class="viewport-wrap" id="comparisonViewport">
+      <canvas id="canvasOriginal"></canvas>
+      <canvas id="canvasResult"></canvas>
+      <div class="wipe-divider" id="wipeDivider">
+        <div class="wipe-handle">⇄</div>
+      </div>
+      <span class="viewport-tag tag-left">Original Photo</span>
+      <span class="viewport-tag tag-right" id="rightTag">Virtual Try-On Output</span>
+    </div>
+
+    <!-- BEFORE/AFTER WIPE & FIT OVERLAY OPACITY SLIDERS -->
+    <div class="sliders-panel">
+      <div class="slider-row">
+        <span>Before / After Split</span>
+        <input type="range" id="splitSlider" min="0" max="100" value="50" oninput="updateSplit(this.value)">
+        <span id="splitPct">50%</span>
+      </div>
+      <div class="slider-row">
+        <span>Fit Overlay (Orig ↔ Final)</span>
+        <input type="range" id="overlaySlider" min="0" max="100" value="100" oninput="updateOverlayOpacity(this.value)">
+        <span id="overlayPct">100%</span>
+      </div>
+    </div>
+
+    <div class="studio-cta-row">
+      <button class="btn btn-accent" id="generateBtn" onclick="runVirtualTryOn()">✨ Generate Try-On</button>
+      <button class="btn" onclick="saveToLookbook()">♡ Save Lookbook</button>
+      <button class="btn btn-primary" onclick="addCurrentToBag()">+ Add to Bag</button>
+    </div>
+  </section>
+</main>
+
+<!-- CUSTOM PRODUCT UPLOADER MODAL -->
+<div class="overlay-backdrop" id="uploaderModal" onclick="closeModalOnBg(event, 'uploaderModal')">
+  <div class="modal-card">
+    <div class="section-header">
+      <div>
+        <h2>Custom Swimwear Uploader</h2>
+        <p class="section-sub">Upload a swimwear photo or seamless fabric print to preview on the sculpted mannequin &amp; try on.</p>
+      </div>
+      <button class="btn" onclick="closeModal('uploaderModal')">✕</button>
+    </div>
+    <div class="form-grid">
+      <div style="grid-column: 1 / -1;">
+        <label class="control-label">Swimwear / Fabric Image File</label>
+        <input type="file" id="customSwimFile" accept="image/*">
+      </div>
+      <div>
+        <label class="control-label">Design Title</label>
+        <input type="text" id="customSwimName" placeholder="e.g., Sunset Terracotta U-Neck">
+      </div>
+      <div>
+        <label class="control-label">Price (USD)</label>
+        <input type="number" id="customSwimPrice" value="165" min="40" max="900">
+      </div>
+      <div>
+        <label class="control-label">Base Soft Color</label>
+        <input type="text" id="customSwimColor" value="#E2A898" placeholder="#E2A898">
+      </div>
+      <div>
+        <label class="control-label">Neckline &amp; Cut</label>
+        <select id="customSwimCut">
+          <option>Wide Deep U-Neck • High-Waisted • Spaghetti Straps</option>
+          <option>Wide Low-Cut Plunge • Seamless High-Leg</option>
+          <option>Balconette Deep U-Cut • Reinforced Spaghetti Straps</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:1.25rem; display:flex; justify-content:flex-end; gap:0.65rem;">
+      <button class="btn" onclick="closeModal('uploaderModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="addCustomSwimwear()">Add to Boutique &amp; Try On</button>
+    </div>
+  </div>
+</div>
+
+<!-- SIZE GUIDE & MACROMASTIA BUST CALCULATOR MODAL -->
+<div class="overlay-backdrop" id="sizeModal" onclick="closeModalOnBg(event, 'sizeModal')">
+  <div class="modal-card">
+    <div class="section-header">
+      <div>
+        <h2>Atelier Size &amp; Bust Calculator</h2>
+        <p class="section-sub">Precision seamless four-way stretch calibration from Petite AA up to Macromastia (K–N+).</p>
+      </div>
+      <button class="btn" onclick="closeModal('sizeModal')">✕</button>
+    </div>
+    <div class="form-grid">
+      <div>
+        <label class="control-label">Underbust (cm)</label>
+        <input type="number" id="calcUnderbust" value="80" min="60" max="140">
+      </div>
+      <div>
+        <label class="control-label">Full Bust Apex (cm)</label>
+        <input type="number" id="calcFullBust" value="104" min="70" max="185">
+      </div>
+      <div>
+        <label class="control-label">Natural Waist (cm)</label>
+        <input type="number" id="calcWaist" value="72" min="50" max="145">
+      </div>
+      <div>
+        <label class="control-label">High Hip (cm)</label>
+        <input type="number" id="calcHip" value="98" min="70" max="165">
+      </div>
+    </div>
+    <div id="sizeCalcOutput" style="margin-top:1rem; padding:1rem; background:var(--bg); border-radius:var(--radius-md); border:1px solid var(--border);"></div>
+    <div style="margin-top:1.1rem; display:flex; justify-content:flex-end; gap:0.65rem;">
+      <button class="btn" onclick="calculateSizeGuide()">Recalculate</button>
+      <button class="btn btn-primary" onclick="applyCalculatedBust()">Apply Bust Profile to Studio</button>
+    </div>
+  </div>
+</div>
+
+<!-- GEMINI API KEY MODAL -->
+<div class="overlay-backdrop" id="apiModal" onclick="closeModalOnBg(event, 'apiModal')">
+  <div class="modal-card">
+    <div class="section-header">
+      <div>
+        <h2>Gemini AI Studio Configuration</h2>
+        <p class="section-sub">Connect your Google Gemini API key for generative neural virtual try-on, or use the built-in Studio Canvas Fit Engine offline.</p>
+      </div>
+      <button class="btn" onclick="closeModal('apiModal')">✕</button>
+    </div>
+    <label class="control-label">Google Gemini API Key</label>
+    <input type="password" id="geminiKeyInput" placeholder="AIzaSy...">
+    <p style="font-size:0.78rem; color:var(--ink-muted); margin-top:0.5rem;">
+      Stored locally in your browser session only. Uses <code>gemini-2.5-flash-image</code> with strict face, hair, and background preservation prompts.
+    </p>
+    <div style="margin-top:1.1rem; display:flex; justify-content:flex-end; gap:0.65rem;">
+      <button class="btn" onclick="clearApiKey()">Use Built-In Engine</button>
+      <button class="btn btn-primary" onclick="saveApiKey()">Save &amp; Enable Gemini AI</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOOKBOOK HISTORY DRAWER -->
+<aside class="drawer" id="lookbookDrawer">
+  <div class="drawer-head">
+    <h3>Lookbook History</h3>
+    <button class="btn" onclick="toggleDrawer('lookbookDrawer')">✕</button>
+  </div>
+  <div class="drawer-body" id="lookbookList"></div>
+</aside>
+
+<!-- SHOPPING BAG DRAWER -->
+<aside class="drawer" id="bagDrawer">
+  <div class="drawer-head">
+    <h3>Boutique Shopping Bag</h3>
+    <button class="btn" onclick="toggleDrawer('bagDrawer')">✕</button>
+  </div>
+  <div class="drawer-body" id="bagList"></div>
+  <div class="drawer-foot">
+    <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:0.75rem;">
+      <span>Subtotal</span>
+      <span id="bagSubtotal">$0.00</span>
+    </div>
+    <button class="btn btn-primary" style="width:100%; padding:0.8rem;" onclick="checkoutBag()">Proceed to Atelier Checkout</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
