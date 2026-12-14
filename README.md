@@ -1,11 +1,10 @@
-# AURELIA SOL — Seamless Boutique Swimwear & Virtual Try-On Studio (100% Tanpa API Key)
+# ATELIER SOLEIL — Seamless Boutique Swimwear & Virtual Try-On Studio (100% Tanpa API Key)
 
 ## Cara Menjalankan
-1. Ekstrak file ZIP ini ke dalam satu folder.
-2. Buka `index.html` langsung di browser (Chrome, Edge, Safari, atau Firefox). **Tidak memerlukan API Key, tidak memerlukan server, dan tidak memerlukan instalasi apa pun.**
+1. Ekstrak seluruh isi file ZIP ini ke satu folder.
+2. Buka `index.html` langsung di browser (Chrome, Edge, Safari, atau Firefox). **Tidak memerlukan API Key, tidak memerlukan koneksi server, dan langsung berfungsi.**
 
 ## Fitur Utama
-- **100% Local Virtual Try-On Engine (Tanpa API Key)**: Otomatis mendeteksi bahu, pinggang, pinggul, serta mengekstrak warna kulit asli subjek untuk mengganti pakaian lama (kaos/lengan) menjadi kulit anatomis alami sebelum memasang swimwear bertekstur 3D.
-- **Show Body Fit Pins**: Centang opsi *Show Body Fit Pins* di bawah layar preview jika ingin menggeser titik bahu, pinggang, atau pinggul secara manual.
-- **20 Koleksi Boutique Seamless Swimwear**: Potongan *wide deep U-neck*, *low-cut neckline*, *spaghetti straps*, dan *high-waisted bottom* dengan opsi ukuran bust dari **AA–B** hingga **Macromastia (K–N+)**.
-- **Before/After Split Slider & Fit Overlay Slider (Orig ↔ Final)**, **Custom Product Uploader**, **Size & Bust Calculator**, **Lookbook History**, dan **Shopping Bag Drawer**.
+- **Photorealistic 3D Surface-Normal Swimwear Draping (Zero API Key)**: Menghitung normal permukaan 3D tubuh & payudara per piksel, melengkungkan motif kain mengikuti lekuk tubuh, menyesuaikan pencahayaan difus & kilau *Micro-Modal/Lycra* dengan pencahayaan foto asli, serta menghapus lengan baju lama dan menyintesis warna kulit bahu & tulang selangka secara alami.
+- **20 Koleksi Seamless One-Piece Boutique Swimwear**: Potongan *wide deep U-neck*, *wide low-cut neckline*, *spaghetti straps*, dan *high-waisted bottom* dengan pratinjau manekin realistis & ukuran bust hingga **Macromastia (K–N+)**.
+- **Split Wipe Slider & Fit Overlay Blend (Original Outfit 0% ↔ Final Outfit 100%)**, **Custom Swimwear Uploader**, **Size & Bust Calculator**, **Lookbook History**, dan **Shopping Bag Drawer**.
